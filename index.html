@@ -1253,6 +1253,7 @@
           // Jika angka ketemu dan valid (1–250), simpan foto makanan ke resep itu
           if (id && id >= 1 && id <= 250) {
             state.pdfOverrides[id] = croppedFoodUrl;
+            await savePhotoToDB(id, croppedFoodUrl);
             count++;
           }
         } catch (err) {
@@ -1280,8 +1281,9 @@
       });
     }
 
-    function clearAllPdfOverrides() {
+    async function clearAllPdfOverrides() {
       state.pdfOverrides = {};
+      await clearAllPhotosDB();
       updateStats();
       renderGrid();
       closePdfUploadModal();
@@ -1336,6 +1338,65 @@
         closePdfUploadModal();
       }
     });
+    // =========================================================================
+    // INDEXEDDB: SIMPAN FOTO PERMANEN DI BROWSER LOKAL
+    // =========================================================================
+    const PHOTO_DB_NAME = 'metriva_dailybite_photos_db';
+    const PHOTO_STORE = 'photos';
+
+    function openPhotoDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(PHOTO_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(PHOTO_STORE)) {
+            db.createObjectStore(PHOTO_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function savePhotoToDB(id, dataUrl) {
+      const db = await openPhotoDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(PHOTO_STORE, 'readwrite');
+        tx.objectStore(PHOTO_STORE).put(dataUrl, String(id));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadAllPhotosFromDB() {
+      const db = await openPhotoDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(PHOTO_STORE, 'readonly');
+        const store = tx.objectStore(PHOTO_STORE);
+        const result = {};
+        const req = store.openCursor();
+        req.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor) {
+            result[cursor.key] = cursor.value;
+            cursor.continue();
+          } else {
+            resolve(result);
+          }
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function clearAllPhotosDB() {
+      const db = await openPhotoDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(PHOTO_STORE, 'readwrite');
+        tx.objectStore(PHOTO_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
 
     const USER_KEY = 'metriva_dailybite_user_v1';
 
@@ -1376,6 +1437,12 @@
     renderGrid();
     updateStats();
     initAuthGate();
+
+    loadAllPhotosFromDB().then((savedPhotos) => {
+      state.pdfOverrides = { ...savedPhotos, ...state.pdfOverrides };
+      renderGrid();
+      updateStats();
+    });
   </script>
 </body>
 </html>
