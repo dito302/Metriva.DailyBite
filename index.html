@@ -67,11 +67,43 @@
 </head>
 <body class="bg-cream text-ink font-sans antialiased min-h-screen flex flex-col selection:bg-emeraldDeep selection:text-ivory">
 
-  <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-[90] pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
     <div class="bg-emeraldDeep text-ivory px-4 py-3 rounded-2xl shadow-elevated flex items-center gap-2.5 text-sm font-medium border border-amberWarm/30">
       <span class="w-2 h-2 rounded-full bg-amberWarm"></span>
       <span id="toastMessage">Tersimpan</span>
+    </div>
+  </div>
+
+  <!-- Tahap 1: Intro Login Overlay -->
+  <div id="introLoginScreen" class="fixed inset-0 z-[80] bg-cream ramadan-pattern flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-ivory rounded-3xl border border-emeraldDeep/15 shadow-elevated p-6 sm:p-8 space-y-5">
+      <div class="text-center space-y-1">
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-amberLight text-amberWarm">
+          metriva DailyBite
+        </span>
+        <h1 class="font-serif text-3xl font-bold text-emeraldDeep">Selamat Datang</h1>
+        <p class="text-sm text-muted">Masuk untuk menyimpan favorit, jadwal, dan pilih mode resep.</p>
+      </div>
+
+      <form id="introLoginForm" onsubmit="handleIntroLogin(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-emeraldDeep mb-1">Nama Panggilan</label>
+          <input id="loginNameInput" type="text" required placeholder="Contoh: Dito"
+            class="w-full px-4 py-2.5 rounded-xl bg-cream border border-emeraldDeep/20 text-sm outline-none focus:border-emeraldDeep" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-emeraldDeep mb-1">Email (opsional untuk demo)</label>
+          <input id="loginEmailInput" type="email" placeholder="nama@email.com"
+            class="w-full px-4 py-2.5 rounded-xl bg-cream border border-emeraldDeep/20 text-sm outline-none focus:border-emeraldDeep" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-emeraldDeep hover:bg-emeraldSoft text-ivory text-sm font-semibold transition">
+          Masuk &amp; Lanjut
+        </button>
+      </form>
+
+      <button type="button" onclick="continueAsGuest()" class="w-full py-2.5 rounded-xl border border-emeraldDeep/20 text-xs font-semibold text-muted hover:bg-cream transition">
+        Lewati dulu (Mode Tamu)
+      </button>
     </div>
   </div>
 
@@ -1241,10 +1273,45 @@
       }
     });
 
+    const USER_KEY = 'metriva_dailybite_user_v1';
+
+    function handleIntroLogin(event) {
+      event.preventDefault();
+      const name = document.getElementById('loginNameInput').value.trim() || 'Member';
+      const email = document.getElementById('loginEmailInput').value.trim();
+      saveJson(USER_KEY, { name, email, guest: false });
+      hideIntroLogin();
+      showHubScreen(); // Disiapkan untuk Tahap 2
+      showToast(`Selamat datang, ${name}`);
+    }
+
+    function continueAsGuest() {
+      saveJson(USER_KEY, { name: 'Tamu', email: '', guest: true });
+      hideIntroLogin();
+      showHubScreen();
+    }
+
+    function hideIntroLogin() {
+      const el = document.getElementById('introLoginScreen');
+      if (el) el.classList.add('hidden');
+    }
+
+    function initAuthGate() {
+      const savedUser = loadJson(USER_KEY, null);
+      if (savedUser) {
+        hideIntroLogin();
+      }
+    }
+
+    function showHubScreen() {
+      // Akan diisi di Tahap 2
+    }
+
     // Initial Boot
     renderCategoryPills();
     renderGrid();
     updateStats();
+    initAuthGate();
   </script>
 </body>
 </html>
