@@ -439,17 +439,11 @@
       </div>
       <div class="p-6 space-y-4">
         <p class="text-sm text-muted leading-relaxed">
-          Pilih nomor resep lalu unggah gambar hasil ekstrak halaman PDF (JPG/PNG/WebP). Gambar akan ditampilkan pada kartu dan detail resep di sesi browser ini.
+          Pilih banyak file gambar sekaligus (JPG/PNG/WebP). Pastikan nama file sesuai nomor resep, contoh: <strong>1.jpg</strong>, <strong>2.jpg</strong>, sampai <strong>250.jpg</strong>.
         </p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-emeraldDeep mb-1">Nomor Resep (1–250)</label>
-            <input id="pdfRecipeId" type="number" min="1" max="250" value="1" class="w-full px-3 py-2.5 rounded-xl bg-cream border border-emeraldDeep/20 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-emeraldDeep mb-1">File Gambar</label>
-            <input id="pdfImageFile" type="file" accept="image/*" class="w-full text-xs text-muted file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-amberLight file:text-emeraldDeep file:font-semibold" />
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-emeraldDeep mb-1">Pilih Banyak File Gambar Sekaligus</label>
+          <input id="pdfImageFile" type="file" accept="image/*" multiple class="w-full text-xs text-muted file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-amberLight file:text-emeraldDeep file:font-semibold" />
         </div>
         <div class="flex items-center justify-between pt-2">
           <button onclick="clearAllPdfOverrides()" class="text-xs font-semibold text-rose-600 hover:underline">Hapus semua foto override</button>
@@ -1201,19 +1195,29 @@
     }
 
     function applyPdfOverride() {
-      const id = Number(document.getElementById('pdfRecipeId').value);
       const fileInput = document.getElementById('pdfImageFile');
-      const file = fileInput.files && fileInput.files[0];
-      if (!id || id < 1 || id > 250 || !file) {
-        showToast('Pilih nomor resep (1–250) dan file gambar');
+      const files = Array.from(fileInput.files || []);
+      if (files.length === 0) {
+        showToast('Pilih minimal 1 file gambar');
         return;
       }
-      const url = URL.createObjectURL(file);
-      state.pdfOverrides[id] = url;
+
+      let count = 0;
+      files.forEach(file => {
+        const match = file.name.match(/\d+/);
+        if (!match) return;
+        const id = Number(match[0]);
+        if (id >= 1 && id <= 250) {
+          state.pdfOverrides[id] = URL.createObjectURL(file);
+          count++;
+        }
+      });
+
+      fileInput.value = '';
       updateStats();
       renderGrid();
       closePdfUploadModal();
-      showToast(`Foto PDF diterapkan untuk resep #${id}`);
+      showToast(`${count} foto berhasil diterapkan`);
     }
 
     function clearAllPdfOverrides() {
